@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PIH Nutrition Aggregate Analytics Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root{
+      --bg:#f4f7fb;
+      --panel:#ffffff;
+      --line:#d9e2ef;
+      --text:#16324a;
+      --muted:#5f7386;
+      --accent:#1f6feb;
+      --accent-2:#0f766e;
+      --warn:#c2410c;
+      --good:#15803d;
+      --bad:#b91c1c;
+      --shadow:0 10px 24px rgba(10,30,60,.08);
+      --radius:16px;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:Inter,Segoe UI,Arial,sans-serif;
+      background:var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding:28px 24px 18px;
+      background:linear-gradient(135deg,#0f2740,#1d4c7c);
+      color:#fff;
+    }
+    header h1{
+      margin:0 0 8px;
+      font-size:1.9rem;
+      line-height:1.2;
+    }
+    header p{
+      margin:6px 0;
+      max-width:1000px;
+      color:rgba(255,255,255,.88);
+    }
+    .shell{
+      width:min(1500px, calc(100vw - 24px));
+      margin:18px auto 40px;
+    }
+    .panel{
+      background:var(--panel);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:18px;
+      margin-bottom:16px;
+    }
+    .controls-grid{
+      display:grid;
+      grid-template-columns:2fr 1.3fr 1.3fr;
+      gap:16px;
+      align-items:start;
+    }
+    .upload-box{
+      border:2px dashed #a9bfd8;
+      border-radius:16px;
+      padding:18px;
+      background:#f8fbff;
+      min-height:140px;
+    }
+    .upload-box h3,.filter-box h3,.notes-box h3,.section-title{
+      margin-top:0;
+      margin-bottom:10px;
+    }
+    .small-note{color:var(--muted); font-size:.92rem; line-height:1.45}
+    .btn-row{display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 12px}
+    button, .button-like, select, input[type="date"], input[type="file"]{
+      font:inherit;
+    }
+    button{
+      background:#fff;
+      color:var(--text);
+      border:1px solid #c8d5e6;
+      padding:9px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      transition:.15s ease;
+    }
+    button:hover{border-color:var(--accent); color:var(--accent)}
+    button.active{
+      background:var(--accent);
+      border-color:var(--accent);
+      color:#fff;
+    }
+    button.primary{
+      background:var(--accent);
+      color:#fff;
+      border-color:var(--accent);
+    }
+    button.secondary{
+      background:#eef5ff;
+      border-color:#c6daf9;
+      color:#0f4ca6;
+    }
+    input[type="date"], select{
+      width:100%;
+      padding:10px 12px;
+      border:1px solid #cad6e6;
+      border-radius:12px;
+      background:#fff;
+      color:var(--text);
+    }
+    input[type="file"]{
+      width:100%;
+      padding:10px;
+      border-radius:12px;
+      border:1px solid #cad6e6;
+      background:#fff;
+      margin-top:6px;
+      margin-bottom:12px;
+    }
+    label{
+      display:block;
+      font-weight:600;
+      margin-bottom:6px;
+      font-size:.95rem;
+    }
+    .field-grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:12px;
+    }
+    .metric-grid{
+      display:grid;
+      grid-template-columns:repeat(6,minmax(0,1fr));
+      gap:12px;
+    }
+    .metric-card{
+      padding:16px;
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:linear-gradient(180deg,#fff,#f9fbff);
+      min-height:108px;
+    }
+    .metric-label{
+      color:var(--muted);
+      font-size:.84rem;
+      text-transform:uppercase;
+      letter-spacing:.04em;
+      margin-bottom:10px;
+    }
+    .metric-value{
+      font-size:1.65rem;
+      font-weight:800;
+      line-height:1.1;
+      margin-bottom:6px;
+    }
+    .metric-sub{
+      font-size:.88rem;
+      color:var(--muted);
+    }
+    .section{
+      margin-bottom:18px;
+    }
+    .section-header{
+      display:flex;
+      justify-content:space-between;
+      align-items:flex-start;
+      gap:12px;
+      margin-bottom:12px;
+      flex-wrap:wrap;
+    }
+    .section-header h2{
+      margin:0;
+      font-size:1.2rem;
+    }
+    .badges{display:flex; gap:8px; flex-wrap:wrap}
+    .badge{
+      display:inline-flex;
+      align-items:center;
+      border-radius:999px;
+      padding:5px 10px;
+      font-size:.78rem;
+      font-weight:700;
+      letter-spacing:.02em;
+      border:1px solid transparent;
+    }
+    .badge.direct{background:#ecfdf5; border-color:#bbf7d0; color:#166534}
+    .badge.derived{background:#eff6ff; border-color:#bfdbfe; color:#1d4ed8}
+    .badge.partial{background:#fff7ed; border-color:#fed7aa; color:#c2410c}
+    .section-layout{
+      display:grid;
+      grid-template-columns:1.15fr .85fr;
+      gap:14px;
+    }
+    .subgrid-2{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:14px;
+    }
+    .viz-card{
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:#fff;
+      padding:14px;
+      min-height:260px;
+    }
+    .viz-card h3{
+      margin:0 0 10px;
+      font-size:1rem;
+    }
+    .bar-list{display:flex; flex-direction:column; gap:10px}
+    .bar-row{
+      display:grid;
+      grid-template-columns:minmax(110px, 1.2fr) minmax(180px, 3fr) auto;
+      align-items:center;
+      gap:10px;
+      font-size:.92rem;
+    }
+    .bar-track{
+      position:relative;
+      height:18px;
+      background:#edf3fb;
+      border-radius:999px;
+      overflow:hidden;
+    }
+    .bar-fill{
+      height:100%;
+      border-radius:999px;
+      background:linear-gradient(90deg,#7cb5ff,#1f6feb);
+    }
+    .bar-fill.alt{
+      background:linear-gradient(90deg,#6fd5c7,#0f766e);
+    }
+    .bar-fill.warn{
+      background:linear-gradient(90deg,#fdba74,#c2410c);
+    }
+    .bar-value{font-weight:700}
+    table{
+      width:100%;
+      border-collapse:collapse;
+      font-size:.92rem;
+    }
+    th, td{
+      border-bottom:1px solid #e5edf7;
+      padding:10px 8px;
+      text-align:left;
+      vertical-align:top;
+    }
+    th{
+      background:#f8fbff;
+      color:#35506c;
+      font-weight:700;
+      position:sticky;
+      top:0;
+    }
+    .table-wrap{
+      max-height:360px;
+      overflow:auto;
+      border:1px solid var(--line);
+      border-radius:14px;
+    }
+    .line-chart{
+      width:100%;
+      height:240px;
+      border:1px solid var(--line);
+      border-radius:14px;
+      background:#fcfdff;
+    }
+    .muted{color:var(--muted)}
+    .status{
+      padding:10px 12px;
+      border-radius:12px;
+      margin-top:10px;
+      font-size:.93rem;
+      border:1px solid #d7e4f3;
+      background:#f8fbff;
+      color:#23415d;
+    }
+    .status.warn{background:#fff7ed; border-color:#fed7aa; color:#9a3412}
+    .status.good{background:#ecfdf5; border-color:#bbf7d0; color:#166534}
+    .legend{
+      display:flex;
+      gap:14px;
+      flex-wrap:wrap;
+      font-size:.84rem;
+      color:var(--muted);
+      margin-bottom:10px;
+    }
+    .legend .dot{
+      width:11px; height:11px; border-radius:50%; display:inline-block; margin-right:6px;
+    }
+    .footer-note{
+      margin-top:14px;
+      font-size:.85rem;
+      color:var(--muted);
+      line-height:1.45;
+    }
+    .mono{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace}
+    .empty{
+      padding:20px;
+      border:1px dashed #bfd2e6;
+      border-radius:14px;
+      background:#fbfdff;
+      color:var(--muted);
+      text-align:center;
+    }
+    .kpi-mini{
+      display:grid;
+      grid-template-columns:repeat(4,1fr);
+      gap:10px;
+      margin-top:12px;
+    }
+    .kpi-mini .mini{
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:12px;
+      background:#fbfdff;
+    }
+    .mini .name{font-size:.82rem;color:var(--muted);margin-bottom:6px}
+    .mini .val{font-size:1.1rem;font-weight:800}
+    @media (max-width:1180px){
+      .metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+      .section-layout,.controls-grid{grid-template-columns:1fr}
+    }
+    @media (max-width:820px){
+      .metric-grid,.subgrid-2,.kpi-mini,.field-grid{grid-template-columns:1fr}
+      .shell{width:min(100vw - 10px, 100%)}
+      header{padding:22px 14px 16px}
+      .panel{padding:14px}
+      .bar-row{grid-template-columns:1fr}
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PIH Nutrition Aggregate Analytics Dashboard</h1>
+    <p>Single-file GitHub Pages demo for PIH-style raw nutrition workbooks. Upload one or more workbook-1 files, merge them client-side, and explore aggregate retrospective analytics only.</p>
+    <p class="small-note">No patient lookup features are included. This dashboard is meant for aggregate monitoring, program review, site comparison, supply analysis, care pathway summaries, and data quality checks.</p>
+  </header>
+
+  <div class="shell">
+    <section class="panel controls-grid">
+      <div class="upload-box">
+        <h3>Upload raw workbook(s)</h3>
+        <p class="small-note">Expected workbook: <span class="mono">Nutrition_Raw Data_CFGB...</span> with sheets such as Enregistrement, Visite PNS/PTA/USN, Exeat PNS/PTA/USN, and Dictionnaire. Schema-only workbooks are ignored.</p>
+        <input id="fileInput" type="file" accept=".xlsx,.xls" multiple />
+        <div class="btn-row">
+          <button id="loadExampleBtn" class="secondary" type="button">Load example structure help</button>
+          <button id="clearBtn" type="button">Clear all data</button>
+        </div>
+        <div id="uploadStatus" class="status">No files loaded yet.</div>
+      </div>
+
+      <div class="filter-box">
+        <h3>Date window</h3>
+        <p class="small-note">Quick filters use the latest uploaded event date as the anchor. Enrollment views use intake dates, visit views use visit dates, and discharge views use exit dates.</p>
+        <div class="btn-row" id="quickButtons">
+          <button data-range="7" type="button">Last week</button>
+          <button data-range="30" type="button">Last month</button>
+          <button data-range="90" type="button">Last 3 months</button>
+          <button data-range="365" type="button">Last year</button>
+          <button data-range="all" class="active" type="button">All time</button>
+        </div>
+        <div class="field-grid">
+          <div>
+            <label for="startDate">Start date</label>
+            <input id="startDate" type="date" />
+          </div>
+          <div>
+            <label for="endDate">End date</label>
+            <input id="endDate" type="date" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button id="applyDatesBtn" class="primary" type="button">Apply custom dates</button>
+          <button id="resetDatesBtn" type="button">Reset dates</button>
+        </div>
+      </div>
+
+      <div class="notes-box">
+        <h3>Optional aggregate filters</h3>
+        <div class="field-grid">
+          <div>
+            <label for="programFilter">Program</label>
+            <select id="programFilter">
+              <option value="">All programs</option>
+            </select>
+          </div>
+          <div>
+            <label for="siteFilter">Site</label>
+            <select id="siteFilter">
+              <option value="">All sites</option>
+            </select>
+          </div>
+          <div>
+            <label for="communeFilter">Commune</label>
+            <select id="communeFilter">
+              <option value="">All communes</option>
+            </select>
+          </div>
+          <div>
+            <label for="countMode">Counts shown as</label>
+            <select id="countMode">
+              <option value="rows">Event / row counts</option>
+              <option value="cases">Distinct patient counts where meaningful</option>
+            </select>
+          </div>
+        </div>
+        <div class="footer-note">
+          Dashboard coverage includes: program volume, patient profiles, clinical status trends, outcomes, care pathways, site performance, supply use, and data quality monitoring. Outcome diversity is marked as partial because some categories may be rare or absent in a given extract.
+        </div>
+      </div>
+    </section>
+
+    <section class="panel section" id="overviewPanel">
+      <div class="section-header">
+        <div>
+          <h2>Overview</h2>
+          <div class="small-note">High-level aggregate counts for the current filter context.</div>
+        </div>
+      </div>
+      <div id="overviewContent" class="empty">Upload at least one raw workbook to populate the dashboard.</div>
+    </section>
+
+    <section class="panel section" id="programVolumeSection">
+      <div class="section-header">
+        <div>
+          <h2>Program volume</h2>
+          <div class="small-note">Enrollments, visits, discharges, and geographic distribution.</div>
+        </div>
+        <div class="badges">
+          <span class="badge direct">Directly supported</span>
+          <span class="badge derived">Distinct-case variants derived</span>
+        </div>
+      </div>
+      <div id="programVolumeContent" class="empty">No data yet.</div>
+    </section>
+
+    <section class="panel section" id="patientProfilesSection">
+      <div class="section-header">
+        <div>
+          <h2>Patient profiles</h2>
+          <div class="small-note">Demographics and intake characteristics, plus origin profile from admission visits where available.</div>
+        </div>
+        <div class="badges">
+          <span class="badge direct">Mostly direct</span>
+          <span class="badge partial">Origin / referral only partial</span>
+        </div>
+      </div>
+      <div id="patientProfilesContent" class="empty">No data yet.</div>
+    </section>
+
+    <section class="panel section" id="clinicalSection">
+      <div class="section-header">
+        <div>
+          <h2>Clinical status trends</h2>
+          <div class="small-note">Anthropometrics, edema, HIV testing, P/T distribution, and comorbidity patterns over filtered visits.</div>
+        </div>
+        <div class="badges">
+          <span class="badge direct">Directly supported</span>
+          <span class="badge derived">Monthly summaries derived</span>
+        </div>
+      </div>
+      <div id="clinicalContent" class="empty">No data yet.</div>
+    </section>
+
+    <section class="panel section" id="outcomesSection">
+      <div class="section-header">
+        <div>
+          <h2>Outcomes and discharge summaries</h2>
+          <div class="small-note">Exit outcomes, length of stay, weight gain, and discharge patterns. Outcome diversity may be limited by the uploaded extract.</div>
+        </div>
+        <div class="badges">
+          <span class="badge partial">Partially supported</span>
+          <span class="badge direct">Length of stay direct</span>
+        </div>
+      </div>
+      <div id="outcomesContent" class="empty">No data yet.</div>
+    </section>
+
+    <section class="panel section" id="pathwaySection">
+      <div class="section-header">
+        <div>
+          <h2>Care pathway analysis</h2>
+          <div class="small-note">Movement across PNS, PTA, and USN, admissions vs follow-ups, visit intensity, and readmission-like origin codes.</div>
+        </div>
+        <div class="badges">
+          <span class="badge derived">Derived from cross-sheet linkage</span>
+          <span class="badge partial">Cross-program transfer inference</span>
+        </div>
+      </div>
+      <div id="pathwayContent" class="empty">No data yet.</div>
+    </section>
+
+    <section class="panel section" id="siteSection">
+      <div class="section-header">
+        <div>
+          <h2>Site performance</h2>
+          <div class="small-note">Facility-level comparisons on caseload, visits, outcomes, follow-up intensity, and supply fulfillment.</div>
+        </div>
+        <div class="badges">
+          <span class="badge derived">Derived KPIs</span>
+          <span class="badge partial">Outcome completeness varies</span>
+        </div>
+      </div>
+      <div id="siteContent" class="empty">No data yet.</div>
+    </section>
+
+    <section class="panel section" id="supplySection">
+      <div class="section-header">
+        <div>
+          <h2>Supply use and medication administration</h2>
+          <div class="small-note">Supplements, recommended vs delivered quantities, gaps, and medication administration signals.</div>
+        </div>
+        <div class="badges">
+          <span class="badge direct">Directly supported</span>
+          <span class="badge derived">Fulfillment rates derived</span>
+        </div>
+      </div>
+      <div id="supplyContent" class="empty">No data yet.</div>
+    </section>
+
+    <section class="panel section" id="qualitySection">
+      <div class="section-header">
+        <div>
+          <h2>Data quality monitoring</h2>
+          <div class="small-note">Missingness, duplicates, date inconsistencies, implausible anthropometrics, and unexpected code values.</div>
+        </div>
+        <div class="badges">
+          <span class="badge direct">Directly supported</span>
+          <span class="badge derived">Quality rules derived</span>
+        </div>
+      </div>
+      <div id="qualityContent" class="empty">No data yet.</div>
+    </section>
+  </div>
+
+  <script>
+  (() => {
+    const RAW_SHEETS = ['Enregistrement','Visite USN','Exeat USN','Visite PTA','Exeat PTA','Visite PNS','Exeat PNS','Dictionnaire'];
+    const EXPECTED_RAW_CORE = ['Enregistrement','Visite PNS','Exeat PNS','Dictionnaire'];
+    const CASE_SHEET = 'Enregistrement';
+    const VISIT_SHEETS = ['Visite PNS','Visite PTA','Visite USN'];
+    const EXIT_SHEETS = ['Exeat PNS','Exeat PTA','Exeat USN'];
+
+    const state = {
+      loadedFiles: [],
+      rawRows: {},
+      dictionary: {},
+      normalized: null,
+      filters: {
+        start: null,
+        end: null,
+        range: 'all',
+        program: '',
+        site: '',
+        commune: '',
+        countMode: 'rows'
+      }
+    };
+
+    const el = {
+      fileInput: document.getElementById('fileInput'),
+      uploadStatus: document.getElementById('uploadStatus'),
+      loadExampleBtn: document.getElementById('loadExampleBtn'),
+      clearBtn: document.getElementById('clearBtn'),
+      quickButtons: [...document.querySelectorAll('#quickButtons button')],
+      startDate: document.getElementById('startDate'),
+      endDate: document.getElementById('endDate'),
+      applyDatesBtn: document.getElementById('applyDatesBtn'),
+      resetDatesBtn: document.getElementById('resetDatesBtn'),
+      programFilter: document.getElementById('programFilter'),
+      siteFilter: document.getElementById('siteFilter'),
+      communeFilter: document.getElementById('communeFilter'),
+      countMode: document.getElementById('countMode'),
+      overview: document.getElementById('overviewContent'),
+      programVolume: document.getElementById('programVolumeContent'),
+      patientProfiles: document.getElementById('patientProfilesContent'),
+      clinical: document.getElementById('clinicalContent'),
+      outcomes: document.getElementById('outcomesContent'),
+      pathway: document.getElementById('pathwayContent'),
+      site: document.getElementById('siteContent'),
+      supply: document.getElementById('supplyContent'),
+      quality: document.getElementById('qualityContent'),
+    };
+
+    function cleanText(value) {
+      if (value === undefined || value === null) return null;
+      let text = String(value).trim();
+      if (!text || text === 'NaN' || text === 'null' || text === 'undefined') return null;
+      if (text === '---') return null;
+      return text;
+    }
+
+    function cleanForDisplay(value) {
+      return cleanText(value) ?? 'Missing';
+    }
+
+    function toNumber(value) {
+      if (value === undefined || value === null || value === '') return null;
+      if (typeof value === 'number' && Number.isFinite(value)) return value;
+      const txt = cleanText(value);
+      if (txt === null) return null;
+      const normalized = txt.replace(',', '.').replace(/[^\d.\-]/g,'');
+      if (!normalized || normalized === '-' || normalized === '.' || normalized === '-.') return null;
+      const num = Number(normalized);
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function parseDate(value) {
+      if (value === undefined || value === null || value === '') return null;
+      if (value instanceof Date && !isNaN(value)) return new Date(value.getFullYear(), value.getMonth(), value.getDate());
+      if (typeof value === 'number' && Number.isFinite(value)) {
+        const date = XLSX.SSF.parse_date_code(value);
+        if (!date) return null;
+        return new Date(date.y, date.m - 1, date.d);
+      }
+      const txt = String(value).trim();
+      if (!txt || txt === '---') return null;
+      const iso = txt.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (iso) return new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]));
+      const slash = txt.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (slash) return new Date(Number(slash[3]), Number(slash[1]) - 1, Number(slash[2]));
+      const parsed = new Date(txt);
+      return isNaN(parsed) ? null : new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    }
+
+    function formatDate(date) {
+      if (!date) return '—';
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2,'0');
+      const d = String(date.getDate()).padStart(2,'0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function formatMonthKey(date) {
+      if (!date) return 'Unknown';
+      return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}`;
+    }
+
+    function formatInt(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) return '—';
+      return new Intl.NumberFormat().format(Math.round(value));
+    }
+
+    function formatOne(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) return '—';
+      return new Intl.NumberFormat(undefined,{maximumFractionDigits:1, minimumFractionDigits: value % 1 ? 1 : 0}).format(value);
+    }
+
+    function formatPct(value) {
+      if (value === null || value === undefined || Number.isNaN(value)) return '—';
+      return `${value.toFixed(1)}%`;
+    }
+
+    function unique(values) {
+      return [...new Set(values.filter(v => v !== null && v !== undefined && v !== ''))];
+    }
+
+    function normalizeToken(value) {
+      const txt = cleanText(value);
+      return txt ? txt.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu,'') : '';
+    }
+
+    function firstPresent(row, keys) {
+      for (const key of keys) {
+        if (Object.prototype.hasOwnProperty.call(row, key)) {
+          const val = row[key];
+          if (val !== undefined) return val;
+        }
+      }
+      return undefined;
+    }
+
+    function sum(values) {
+      return values.reduce((acc,v)=>acc + (Number.isFinite(v) ? v : 0), 0);
+    }
+
+    function mean(values) {
+      const nums = values.filter(v => Number.isFinite(v));
+      if (!nums.length) return null;
+      return sum(nums) / nums.length;
+    }
+
+    function safeDiv(num, den) {
+      return den ? num / den : null;
+    }
+
+    function countBy(items, keyFn) {
+      const map = new Map();
+      for (const item of items) {
+        const key = keyFn(item);
+        if (key === null || key === undefined || key === '') continue;
+        map.set(key, (map.get(key) || 0) + 1);
+      }
+      return map;
+    }
+
+    function sortMapEntries(map, dir='desc') {
+      const arr = [...map.entries()];
+      arr.sort((a,b) => dir === 'asc' ? a[1] - b[1] : b[1] - a[1]);
+      return arr;
+    }
+
+    function getDictionaryLabel(question, code) {
+      if (!question || code === null || code === undefined) return null;
+      const q = normalizeToken(question);
+      const c = String(code).trim();
+      return state.dictionary[q]?.[c] || null;
+    }
+
+    function translateCategorical(fieldName, value) {
+      const txt = cleanText(value);
+      if (txt === null) return null;
+      const fieldToken = normalizeToken(fieldName);
+      if (fieldToken.includes('oed')) return getDictionaryLabel('Oedème', txt) || txt;
+      if (fieldToken === 'pt' || fieldToken === 'p/t') return getDictionaryLabel('P/T', txt) || txt;
+      if (fieldToken.includes('origine')) return getDictionaryLabel('Origine', txt) || txt;
+      return txt;
+    }
+
+    async function readWorkbook(file) {
+      const buffer = await file.arrayBuffer();
+      return XLSX.read(buffer, { type: 'array', cellDates: true });
+    }
+
+    function workbookLooksRaw(workbook) {
+      const names = workbook.SheetNames || [];
+      return EXPECTED_RAW_CORE.every(name => names.includes(name));
+    }
+
+    function workbookLooksSchema(workbook) {
+      const sheet = workbook.SheetNames?.[0];
+      if (!sheet) return false;
+      const rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheet], { header: 1, raw: false, defval: '' });
+      const header = (rows[0] || []).map(v => String(v).trim());
+      return header.slice(0,4).join('|') === 'Question|Type|Text (en)|Audio (en)';
+    }
+
+    function sheetToObjects(workbook, name) {
+      const ws = workbook.Sheets[name];
+      if (!ws) return [];
+      return XLSX.utils.sheet_to_json(ws, { raw: false, defval: null });
+    }
+
+    function ensureRawRowsShape() {
+      for (const sheet of RAW_SHEETS) {
+        if (!state.rawRows[sheet]) state.rawRows[sheet] = [];
+      }
+    }
+
+    function dedupeByFormId(rows) {
+      const seen = new Set();
+      const out = [];
+      for (const row of rows) {
+        const fid = cleanText(row.formid);
+        const fallback = JSON.stringify(row);
+        const key = fid ? `formid:${fid}` : `row:${fallback}`;
+        if (!seen.has(key)) {
+          seen.add(key);
+          out.push(row);
+        }
+      }
+      return out;
+    }
+
+    function ingestWorkbookRows(workbook, fileName) {
+      ensureRawRowsShape();
+      for (const sheet of RAW_SHEETS) {
+        const rows = sheetToObjects(workbook, sheet).map(row => ({...row, __sourceFile: fileName, __sheet: sheet}));
+        state.rawRows[sheet].push(...rows);
+      }
+    }
+
+    function buildDictionary(rows) {
+      const dict = {};
+      for (const row of rows) {
+        const q = cleanText(row.Questions);
+        const code = cleanText(row.Code);
+        const label = cleanText(row.Libelles);
+        if (!q || !code || !label) continue;
+        const token = normalizeToken(q);
+        dict[token] = dict[token] || {};
+        dict[token][code] = label;
+      }
+      return dict;
+    }
+
+    function normalizeData() {
+      ensureRawRowsShape();
+      for (const sheet of RAW_SHEETS) {
+        state.rawRows[sheet] = dedupeByFormId(state.rawRows[sheet]);
+      }
+      state.dictionary = buildDictionary(state.rawRows['Dictionnaire']);
+
+      const caseRows = state.rawRows['Enregistrement'] || [];
+      const visitRows = VISIT_SHEETS.flatMap(sheet => (state.rawRows[sheet] || []).map(r => ({...r, __program: sheet.replace('Visite ','')})));
+      const exitRows = EXIT_SHEETS.flatMap(sheet => (state.rawRows[sheet] || []).map(r => ({...r, __program: sheet.replace('Exeat ','')})));
+
+      const cases = caseRows.map(row => {
+        const caseId = cleanText(row['form.case.@case_id']);
+        const intakeDate = parseDate(row["Date d'enregistrement"]);
+        return {
+          sourceFile: row.__sourceFile,
+          formId: cleanText(row.formid),
+          caseId,
+          intakeDate,
+          site: cleanText(row.Sites),
+          staffName: cleanText(row['Nom_du_personel_medical']),
+          birthDate: parseDate(row['Date de naissance']),
+          sex: cleanText(row['Sexe']),
+          breastfeedingType: cleanText(row["Type d'allaitement"]),
+          breastfeeding24m: cleanText(row['Allaitement continue jusqua 24 mois']),
+          vaccinated: cleanText(row['Enfant Completement Vaccine']),
+          departement: cleanText(row['Departement']),
+          commune: cleanText(row['Commune']),
+          section: cleanText(row['Section']),
+          intakeProgram: cleanText(row['Prise en Charge']),
+          interventionType: cleanText(row["Type d'intervention"]),
+          ageMonths: toNumber(row['Age en mois'])
+        };
+      });
+
+      const caseMap = new Map();
+      for (const c of cases) {
+        if (!c.caseId) continue;
+        if (!caseMap.has(c.caseId)) {
+          caseMap.set(c.caseId, c);
+        } else {
+          const existing = caseMap.get(c.caseId);
+          if ((c.intakeDate && existing.intakeDate && c.intakeDate < existing.intakeDate) || (!existing.intakeDate && c.intakeDate)) {
+            caseMap.set(c.caseId, {...existing, ...c});
+          }
+        }
+      }
+
+      const visits = visitRows.map(row => {
+        const caseId = cleanText(row['form.case.@case_id']);
+        const linked = caseMap.get(caseId) || {};
+        const program = row.__program;
+        const type = cleanText(firstPresent(row, ['Type de visite','Type de Visite']));
+        const visitDate = parseDate(firstPresent(row, ['Date de visite','Date de Visite']));
+        const originRaw = cleanText(row['Origine']);
+        const supplementType = cleanText(firstPresent(row, ['Supplements']));
+        const otherSupplement = cleanText(firstPresent(row, ['Autres Supplements','form.pta.preciser_autres']));
+        const recQty = toNumber(firstPresent(row, ['Quantite de supplements recomendes','form.Quantite_de_supplements_recomendes']));
+        const delQty = toNumber(firstPresent(row, ['Quantite de supplements livrees','form.quantite_de_supplements_livrees']));
+        const alb = cleanText(firstPresent(row, ['Administration de albendazole']));
+        const albDose = toNumber(firstPresent(row, ['Quantite_en_mg','Quantite albendazole en mg']));
+        const amox = cleanText(row['form.pta.administration_de_amoxycilline']);
+        const amoxDose = toNumber(row['form.pta.quantite_amoxyciline_en_mg']);
+        const medsAdmin = cleanText(firstPresent(row, ['form.medicaments_administre','Traitement']));
+        const comorb = cleanText(firstPresent(row, ['Comorbidites','form.pta.commorbidites','Impression clinique']));
+        return {
+          sourceFile: row.__sourceFile,
+          formId: cleanText(row.formid),
+          caseId,
+          program,
+          visitDate,
+          visitType: type,
+          weight: toNumber(row['Poids']),
+          height: toNumber(row['Taille']),
+          pt: cleanText(firstPresent(row,['PT','P/T'])),
+          ptLabel: translateCategorical('P/T', firstPresent(row,['PT','P/T'])),
+          muacPb: toNumber(firstPresent(row,['PB','MUAC','Perimetre Bracial'])),
+          edema: cleanText(row['Oedeme']),
+          edemaLabel: translateCategorical('Oedeme', row['Oedeme']),
+          hivTest: cleanText(firstPresent(row,['TR VIH','TR hiv'])),
+          origin: originRaw,
+          originLabel: translateCategorical('Origine', originRaw),
+          supplementType,
+          otherSupplement,
+          supplementRecommended: recQty,
+          supplementDelivered: delQty,
+          albendazoleGiven: alb,
+          albendazoleDose: albDose,
+          amoxicillinGiven: amox,
+          amoxicillinDose: amoxDose,
+          medsAdmin,
+          comorbidities: comorb,
+          nextVisitDate: parseDate(firstPresent(row,['form.psn.prochain_rendez-vous','form.pta.prochain_rendez-vous'])),
+          ageMonths: toNumber(firstPresent(row,['form.age__mois','Age en mois'])),
+          admissionDate: parseDate(firstPresent(row,["Date  d'admission en USN",'form.date_admission_pns','form.pta.date_admission_pta'])),
+          admissionWeight: toNumber(firstPresent(row,["Poids a l'admission",'form.psn.poids_adm_pns','form.pta.poids_adm_pta'])),
+          gainWeight: toNumber(firstPresent(row,['Gain de poids','form.psn.gain_poids_pns','form.pta.gain_poids_pta'])),
+          priorGainWeight: toNumber(firstPresent(row,['form.gain_poids_usn_derniere','form.psn.gain_poids_pns_derniere','form.pta.gain_poids_pta_derniere'])),
+          staffName: cleanText(firstPresent(row,['form.nom_du_personel_medical','Nom_du_personel_medical','form.copy-1-of-nom_du_personel_medical'])),
+          site: linked.site || null,
+          commune: linked.commune || null,
+          departement: linked.departement || null,
+          intakeProgram: linked.intakeProgram || null,
+        };
+      });
+
+      const exits = exitRows.map(row => {
+        const caseId = cleanText(row['form.case.@case_id']);
+        const linked = caseMap.get(caseId) || {};
+        const program = row.__program;
+        const outcomeRaw = cleanText(firstPresent(row,['Exeat','form.copy-1-of-sortie.exeat']));
+        const numVisits = toNumber(firstPresent(row,['form.nb_visite_pns','form.sortie.nb_visite_pta','form.copy-1-of-sortie.nb_visite_usn']));
+        return {
+          sourceFile: row.__sourceFile,
+          formId: cleanText(row.formid),
+          caseId,
+          program,
+          admissionDate: parseDate(firstPresent(row,["Date d'admission","form.date_de_ladmission"])),
+          exitDate: parseDate(firstPresent(row,["Date de l'exeat",'Date de sortie','form.date_de_sortie'])),
+          dischargeWeight: toNumber(firstPresent(row,['Poids','Poids en kg'])),
+          dischargeHeight: toNumber(firstPresent(row,['Taille','form.copy-1-of-sortie.taille_en_cm'])),
+          pt: cleanText(firstPresent(row,['form.copy-1-of-sortie.pt'])),
+          ptLabel: translateCategorical('P/T', firstPresent(row,['form.copy-1-of-sortie.pt'])),
+          muacPb: toNumber(firstPresent(row,['form.copy-1-of-sortie.pb'])),
+          edema: cleanText(firstPresent(row,['form.copy-1-of-sortie.oedeme'])),
+          edemaLabel: translateCategorical('Oedeme', firstPresent(row,['form.copy-1-of-sortie.oedeme'])),
+          outcome: outcomeRaw,
+          diagnosis: cleanText(firstPresent(row,['form.copy-1-of-sortie.diagnostique'])),
+          remarks: cleanText(firstPresent(row,['Remarques','form.remarque'])),
+          gainWeight: toNumber(firstPresent(row,['Gain de Poids','Gain_poids','form.copy-1-of-sortie.gain_poids_usn'])),
+          lengthOfStay: toNumber(firstPresent(row,['Duree de sejour','Duree_de_sejour'])),
+          closeCase: cleanText(firstPresent(row,['Close case pns','form.sortie.close_case','form.copy-1-of-sortie.close_case'])),
+          provenance: cleanText(firstPresent(row,['form.Provenance','form.sortie.Provenance','form.copy-1-of-sortie.Provenance'])),
+          interventionType: cleanText(firstPresent(row,["Type d'intervention",'Intervention','form.Intervention'])),
+          numVisits,
+          vitaminAGiven: cleanText(firstPresent(row,['Administration_de_vitamineA'])),
+          vitaminADose: toNumber(firstPresent(row,['Quantite_en_mg'])),
+          staffName: cleanText(firstPresent(row,['Nom_du_personel_medical','form.nom_du_personel_medical'])),
+          site: linked.site || null,
+          commune: linked.commune || null,
+          departement: linked.departement || null,
+          intakeProgram: linked.intakeProgram || null,
+        };
+      });
+
+      state.normalized = { cases, visits, exits, caseMap };
+      populateFilterOptions();
+      initializeDateBounds();
+      renderAll();
+    }
+
+    function populateFilterOptions() {
+      if (!state.normalized) return;
+      const cases = state.normalized.cases;
+      const visits = state.normalized.visits;
+      const exits = state.normalized.exits;
+      const programs = unique([
+        ...cases.map(d => d.intakeProgram),
+        ...visits.map(d => d.program),
+        ...exits.map(d => d.program)
+      ]).sort();
+      const sites = unique([
+        ...cases.map(d => d.site),
+        ...visits.map(d => d.site),
+        ...exits.map(d => d.site)
+      ]).sort();
+      const communes = unique([
+        ...cases.map(d => d.commune),
+        ...visits.map(d => d.commune),
+        ...exits.map(d => d.commune)
+      ]).sort();
+
+      rebuildSelect(el.programFilter, 'All programs', programs, state.filters.program);
+      rebuildSelect(el.siteFilter, 'All sites', sites, state.filters.site);
+      rebuildSelect(el.communeFilter, 'All communes', communes, state.filters.commune);
+    }
+
+    function rebuildSelect(select, allLabel, values, selectedValue) {
+      select.innerHTML = '';
+      const opt = document.createElement('option');
+      opt.value = '';
+      opt.textContent = allLabel;
+      select.appendChild(opt);
+      for (const value of values) {
+        const o = document.createElement('option');
+        o.value = value;
+        o.textContent = value;
+        if (value === selectedValue) o.selected = true;
+        select.appendChild(o);
+      }
+    }
+
+    function initializeDateBounds() {
+      const maxDate = getMaxDataDate();
+      if (!maxDate) return;
+      if (!state.filters.range || state.filters.range === 'all') {
+        state.filters.start = null;
+        state.filters.end = null;
+      }
+      updateDateInputs();
+      updateQuickButtonState();
+    }
+
+    function getAllEventDates() {
+      if (!state.normalized) return [];
+      return [
+        ...state.normalized.cases.map(d => d.intakeDate),
+        ...state.normalized.visits.map(d => d.visitDate),
+        ...state.normalized.exits.map(d => d.exitDate)
+      ].filter(Boolean);
+    }
+
+    function getMaxDataDate() {
+      const dates = getAllEventDates();
+      if (!dates.length) return null;
+      return new Date(Math.max(...dates.map(d => d.getTime())));
+    }
+
+    function updateDateInputs() {
+      el.startDate.value = state.filters.start ? formatDate(state.filters.start) : '';
+      el.endDate.value = state.filters.end ? formatDate(state.filters.end) : '';
+    }
+
+    function updateQuickButtonState() {
+      for (const btn of el.quickButtons) {
+        btn.classList.toggle('active', btn.dataset.range === state.filters.range);
+      }
+    }
+
+    function setQuickRange(range) {
+      state.filters.range = range;
+      const maxDate = getMaxDataDate();
+      if (!maxDate || range === 'all') {
+        state.filters.start = null;
+        state.filters.end = null;
+      } else {
+        const days = Number(range);
+        const end = new Date(maxDate.getFullYear(), maxDate.getMonth(), maxDate.getDate());
+        const start = new Date(end);
+        start.setDate(start.getDate() - days + 1);
+        state.filters.start = start;
+        state.filters.end = end;
+      }
+      updateDateInputs();
+      updateQuickButtonState();
+      renderAll();
+    }
+
+    function applyCustomDates() {
+      state.filters.range = 'custom';
+      state.filters.start = el.startDate.value ? parseDate(el.startDate.value) : null;
+      state.filters.end = el.endDate.value ? parseDate(el.endDate.value) : null;
+      updateQuickButtonState();
+      renderAll();
+    }
+
+    function resetDates() {
+      state.filters.range = 'all';
+      state.filters.start = null;
+      state.filters.end = null;
+      updateDateInputs();
+      updateQuickButtonState();
+      renderAll();
+    }
+
+    function passesDimensionalFilters(record) {
+      if (!record) return false;
+      if (state.filters.program) {
+        const recProgram = record.intakeProgram || record.program || null;
+        if (recProgram !== state.filters.program) return false;
+      }
+      if (state.filters.site && record.site !== state.filters.site) return false;
+      if (state.filters.commune && record.commune !== state.filters.commune) return false;
+      return true;
+    }
+
+    function withinDate(date) {
+      if (!date) return false;
+      if (state.filters.start && date < state.filters.start) return false;
+      if (state.filters.end && date > state.filters.end) return false;
+      return true;
+    }
+
+    function filterCases(records) {
+      return records.filter(d => passesDimensionalFilters(d) && ((!state.filters.start && !state.filters.end) || withinDate(d.intakeDate)));
+    }
+
+    function filterVisits(records) {
+      return records.filter(d => passesDimensionalFilters(d) && ((!state.filters.start && !state.filters.end) || withinDate(d.visitDate)));
+    }
+
+    function filterExits(records) {
+      return records.filter(d => passesDimensionalFilters(d) && ((!state.filters.start && !state.filters.end) || withinDate(d.exitDate)));
+    }
+
+    function buildContext() {
+      if (!state.normalized) return null;
+      const cases = filterCases(state.normalized.cases);
+      const visits = filterVisits(state.normalized.visits);
+      const exits = filterExits(state.normalized.exits);
+
+      const allCaseIds = unique([
+        ...cases.map(d => d.caseId),
+        ...visits.map(d => d.caseId),
+        ...exits.map(d => d.caseId)
+      ]);
+
+      return { cases, visits, exits, allCaseIds };
+    }
+
+    function renderAll() {
+      if (!state.normalized) {
+        renderEmptyAll();
+        return;
+      }
+      const ctx = buildContext();
+      renderOverview(ctx);
+      renderProgramVolume(ctx);
+      renderPatientProfiles(ctx);
+      renderClinical(ctx);
+      renderOutcomes(ctx);
+      renderPathways(ctx);
+      renderSitePerformance(ctx);
+      renderSupply(ctx);
+      renderQuality(ctx);
+      renderStatus(ctx);
+    }
+
+    function renderEmptyAll() {
+      const empty = '<div class="empty">Upload at least one raw workbook to populate this section.</div>';
+      el.overview.innerHTML = empty;
+      el.programVolume.innerHTML = empty;
+      el.patientProfiles.innerHTML = empty;
+      el.clinical.innerHTML = empty;
+      el.outcomes.innerHTML = empty;
+      el.pathway.innerHTML = empty;
+      el.site.innerHTML = empty;
+      el.supply.innerHTML = empty;
+      el.quality.innerHTML = empty;
+    }
+
+    function countModeValue(records, key='caseId') {
+      if (state.filters.countMode === 'cases') return unique(records.map(d => d[key])).length;
+      return records.length;
+    }
+
+    function htmlEscape(str) {
+      return String(str)
+        .replaceAll('&','&amp;')
+        .replaceAll('<','&lt;')
+        .replaceAll('>','&gt;');
+    }
+
+    function renderMetricGrid(items) {
+      return `<div class="metric-grid">` + items.map(item => `
+        <div class="metric-card">
+          <div class="metric-label">${htmlEscape(item.label)}</div>
+          <div class="metric-value">${item.value}</div>
+          <div class="metric-sub">${htmlEscape(item.sub || '')}</div>
+        </div>
+      `).join('') + `</div>`;
+    }
+
+    function renderBarList(items, options={}) {
+      if (!items.length) return '<div class="empty">No values available for this view.</div>';
+      const max = Math.max(...items.map(d => d.value), 1);
+      const tone = options.tone || 'default';
+      const fillClass = tone === 'alt' ? 'alt' : tone === 'warn' ? 'warn' : '';
+      return `<div class="bar-list">` + items.map(item => {
+        const pct = (item.value / max) * 100;
+        return `
+          <div class="bar-row">
+            <div>${htmlEscape(item.label)}</div>
+            <div class="bar-track"><div class="bar-fill ${fillClass}" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="bar-value">${htmlEscape(item.display ?? formatInt(item.value))}</div>
+          </div>
+        `;
+      }).join('') + `</div>`;
+    }
+
+    function renderTable(headers, rows) {
+      if (!rows.length) return '<div class="empty">No rows available for this filter.</div>';
+      return `<div class="table-wrap"><table><thead><tr>${headers.map(h => `<th>${htmlEscape(h)}</th>`).join('')}</tr></thead><tbody>` +
+        rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('') +
+        `</tbody></table></div>`;
+    }
+
+    function renderLineChart(seriesList, labels) {
+      if (!labels.length || !seriesList.some(s => s.values.some(v => Number.isFinite(v)))) {
+        return '<div class="empty">Not enough data for a time trend chart.</div>';
+      }
+      const width = 700, height = 240, left = 48, right = 16, top = 18, bottom = 36;
+      const allValues = seriesList.flatMap(s => s.values.filter(v => Number.isFinite(v)));
+      const max = Math.max(...allValues, 1);
+      const plotW = width - left - right;
+      const plotH = height - top - bottom;
+      const xFor = i => left + (labels.length === 1 ? plotW / 2 : i * (plotW / (labels.length - 1)));
+      const yFor = v => top + plotH - (v / max) * plotH;
+      const palette = ['#1f6feb','#0f766e','#c2410c','#7c3aed'];
+      const grid = [0,.25,.5,.75,1].map(fr => {
+        const y = top + plotH - (fr * plotH);
+        const value = Math.round(fr * max);
+        return `<line x1="${left}" x2="${width-right}" y1="${y}" y2="${y}" stroke="#e5edf7" stroke-width="1"></line>
+          <text x="${left-8}" y="${y+4}" text-anchor="end" font-size="11" fill="#6b7f92">${value}</text>`;
+      }).join('');
+      const xLabels = labels.map((label,i) => `<text x="${xFor(i)}" y="${height-12}" text-anchor="middle" font-size="11" fill="#6b7f92">${htmlEscape(label)}</text>`).join('');
+      const paths = seriesList.map((series, idx) => {
+        const points = series.values.map((v,i) => Number.isFinite(v) ? `${xFor(i)},${yFor(v)}` : null).filter(Boolean);
+        const circles = series.values.map((v,i) => Number.isFinite(v)
+          ? `<circle cx="${xFor(i)}" cy="${yFor(v)}" r="3.6" fill="${palette[idx % palette.length]}"></circle>` : '').join('');
+        const path = points.length ? `<polyline fill="none" stroke="${palette[idx % palette.length]}" stroke-width="3" points="${points.join(' ')}"></polyline>` : '';
+        return path + circles;
+      }).join('');
+      const legend = `<div class="legend">` + seriesList.map((s,idx) => `<span><span class="dot" style="background:${palette[idx % palette.length]}"></span>${htmlEscape(s.name)}</span>`).join('') + `</div>`;
+      return legend + `<svg class="line-chart" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+        ${grid}
+        <line x1="${left}" x2="${left}" y1="${top}" y2="${height-bottom}" stroke="#8aa4c2" stroke-width="1.2"></line>
+        <line x1="${left}" x2="${width-right}" y1="${height-bottom}" y2="${height-bottom}" stroke="#8aa4c2" stroke-width="1.2"></line>
+        ${paths}
+        ${xLabels}
+      </svg>`;
+    }
+
+    function monthlySeries(records, dateKey, valueKey=null, agg='count') {
+      const months = new Map();
+      for (const r of records) {
+        const date = r[dateKey];
+        if (!date) continue;
+        const month = formatMonthKey(date);
+        if (!months.has(month)) months.set(month, []);
+        months.get(month).push(valueKey ? r[valueKey] : 1);
+      }
+      const labels = [...months.keys()].sort();
+      const values = labels.map(label => {
+        const vals = months.get(label);
+        if (agg === 'count') return vals.length;
+        if (agg === 'sum') return sum(vals.map(v => Number(v)));
+        if (agg === 'mean') return mean(vals.map(v => Number(v)));
+        return null;
+      });
+      return { labels, values };
+    }
+
+    function renderOverview(ctx) {
+      const filesCount = state.loadedFiles.length;
+      const eventDates = [
+        ...ctx.cases.map(d => d.intakeDate),
+        ...ctx.visits.map(d => d.visitDate),
+        ...ctx.exits.map(d => d.exitDate)
+      ].filter(Boolean);
+      const start = eventDates.length ? new Date(Math.min(...eventDates.map(d=>d.getTime()))) : null;
+      const end = eventDates.length ? new Date(Math.max(...eventDates.map(d=>d.getTime()))) : null;
+      const activeCaseIds = unique(ctx.cases.map(d => d.caseId)).filter(id => !new Set(ctx.exits.map(d=>d.caseId)).has(id));
+      const items = [
+        { label:'Files loaded', value: formatInt(filesCount), sub:`Merged raw workbook files`},
+        { label:'Distinct patients in scope', value: formatInt(ctx.allCaseIds.length), sub:`Union across filtered cases, visits, and exits`},
+        { label:'Enrollments', value: formatInt(countModeValue(ctx.cases)), sub:`Current date and dimension filters applied`},
+        { label:'Visits', value: formatInt(countModeValue(ctx.visits)), sub:`All filtered PNS/PTA/USN visit rows`},
+        { label:'Discharges', value: formatInt(countModeValue(ctx.exits)), sub:`All filtered exit rows`},
+        { label:'Active cases proxy', value: formatInt(activeCaseIds.length), sub:`Cases seen in scope without filtered exit row`},
+      ];
+      const mini = `
+        <div class="kpi-mini">
+          <div class="mini"><div class="name">Programs represented</div><div class="val">${formatInt(unique([...ctx.cases.map(d=>d.intakeProgram), ...ctx.visits.map(d=>d.program), ...ctx.exits.map(d=>d.program)]).length)}</div></div>
+          <div class="mini"><div class="name">Sites represented</div><div class="val">${formatInt(unique([...ctx.cases.map(d=>d.site), ...ctx.visits.map(d=>d.site), ...ctx.exits.map(d=>d.site)]).length)}</div></div>
+          <div class="mini"><div class="name">Communes represented</div><div class="val">${formatInt(unique([...ctx.cases.map(d=>d.commune), ...ctx.visits.map(d=>d.commune), ...ctx.exits.map(d=>d.commune)]).length)}</div></div>
+          <div class="mini"><div class="name">Filtered date span</div><div class="val" style="font-size:.95rem">${start ? formatDate(start) : '—'} to ${end ? formatDate(end) : '—'}</div></div>
+        </div>
+      `;
+      el.overview.innerHTML = renderMetricGrid(items) + mini;
+    }
+
+    function renderProgramVolume(ctx) {
+      const enrollByProgram = sortMapEntries(countBy(ctx.cases, d => d.intakeProgram)).map(([label,value]) => ({label, value}));
+      const visitsByProgram = sortMapEntries(countBy(ctx.visits, d => d.program)).map(([label,value]) => ({label, value}));
+      const exitsByProgram = sortMapEntries(countBy(ctx.exits, d => d.program)).map(([label,value]) => ({label, value}));
+
+      const enrollSeries = monthlySeries(ctx.cases, 'intakeDate');
+      const visitSeries = monthlySeries(ctx.visits, 'visitDate');
+      const exitSeries = monthlySeries(ctx.exits, 'exitDate');
+      const allLabels = unique([...enrollSeries.labels, ...visitSeries.labels, ...exitSeries.labels]).sort();
+      const line = renderLineChart([
+        {name:'Enrollments', values: allLabels.map(m => enrollSeries.values[enrollSeries.labels.indexOf(m)] ?? null)},
+        {name:'Visits', values: allLabels.map(m => visitSeries.values[visitSeries.labels.indexOf(m)] ?? null)},
+        {name:'Discharges', values: allLabels.map(m => exitSeries.values[exitSeries.labels.indexOf(m)] ?? null)},
+      ], allLabels);
+
+      const siteCounts = sortMapEntries(countBy(ctx.cases, d => d.site)).slice(0,12).map(([label,value]) => ({label, value}));
+      const communeCounts = sortMapEntries(countBy(ctx.cases, d => d.commune)).slice(0,12).map(([label,value]) => ({label, value}));
+
+      const monthlyRows = allLabels.map(month => [
+        htmlEscape(month),
+        formatInt(enrollSeries.values[enrollSeries.labels.indexOf(month)] ?? 0),
+        formatInt(visitSeries.values[visitSeries.labels.indexOf(month)] ?? 0),
+        formatInt(exitSeries.values[exitSeries.labels.indexOf(month)] ?? 0),
+      ]);
+
+      el.programVolume.innerHTML = `
+        <div class="section-layout">
+          <div class="viz-card">
+            <h3>Monthly volume trend</h3>
+            ${line}
+          </div>
+          <div class="subgrid-2">
+            <div class="viz-card">
+              <h3>Enrollments by program</h3>
+              ${renderBarList(enrollByProgram)}
+            </div>
+            <div class="viz-card">
+              <h3>Visits by program</h3>
+              ${renderBarList(visitsByProgram, {tone:'alt'})}
+            </div>
+            <div class="viz-card">
+              <h3>Discharges by program</h3>
+              ${renderBarList(exitsByProgram, {tone:'warn'})}
+            </div>
+            <div class="viz-card">
+              <h3>Top sites by enrollments</h3>
+              ${renderBarList(siteCounts)}
+            </div>
+          </div>
+        </div>
+        <div class="subgrid-2" style="margin-top:14px">
+          <div class="viz-card">
+            <h3>Top communes by enrollments</h3>
+            ${renderBarList(communeCounts, {tone:'alt'})}
+          </div>
+          <div class="viz-card">
+            <h3>Monthly event table</h3>
+            ${renderTable(['Month','Enrollments','Visits','Discharges'], monthlyRows)}
+          </div>
+        </div>
+      `;
+    }
+
+    function ageBand(age) {
+      if (!Number.isFinite(age)) return 'Missing';
+      if (age <= 5) return '0–5 mo';
+      if (age <= 11) return '6–11 mo';
+      if (age <= 23) return '12–23 mo';
+      if (age <= 59) return '24–59 mo';
+      return '60+ mo';
+    }
+
+    function renderPatientProfiles(ctx) {
+      const admissions = ctx.visits.filter(v => normalizeToken(v.visitType).includes('admission'));
+      const ageBands = sortMapEntries(countBy(ctx.cases, d => ageBand(d.ageMonths))).map(([label,value]) => ({label, value}));
+      const sexes = sortMapEntries(countBy(ctx.cases, d => cleanForDisplay(d.sex))).map(([label,value]) => ({label, value}));
+      const breastfeeding = sortMapEntries(countBy(ctx.cases, d => cleanForDisplay(d.breastfeedingType))).map(([label,value]) => ({label, value}));
+      const vaccine = sortMapEntries(countBy(ctx.cases, d => cleanForDisplay(d.vaccinated))).map(([label,value]) => ({label, value}));
+      const origin = sortMapEntries(countBy(admissions, d => cleanForDisplay(d.originLabel || d.origin))).slice(0,10).map(([label,value]) => ({label, value}));
+      const intakePrograms = sortMapEntries(countBy(ctx.cases, d => cleanForDisplay(d.intakeProgram))).map(([label,value]) => ({label, value}));
+
+      el.patientProfiles.innerHTML = `
+        <div class="subgrid-2">
+          <div class="viz-card">
+            <h3>Sex distribution</h3>
+            ${renderBarList(sexes)}
+          </div>
+          <div class="viz-card">
+            <h3>Age bands at intake</h3>
+            ${renderBarList(ageBands, {tone:'alt'})}
+          </div>
+          <div class="viz-card">
+            <h3>Breastfeeding type</h3>
+            ${renderBarList(breastfeeding)}
+          </div>
+          <div class="viz-card">
+            <h3>Vaccination status</h3>
+            ${renderBarList(vaccine, {tone:'warn'})}
+          </div>
+          <div class="viz-card">
+            <h3>Intake program</h3>
+            ${renderBarList(intakePrograms)}
+          </div>
+          <div class="viz-card">
+            <h3>Origin on admission visits</h3>
+            ${renderBarList(origin, {tone:'alt'})}
+            <div class="footer-note">Origin is drawn from visit sheets, not from a richer referral narrative field.</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderClinical(ctx) {
+      const weightSeries = monthlySeries(ctx.visits.filter(v => Number.isFinite(v.weight)), 'visitDate', 'weight', 'mean');
+      const muacSeries = monthlySeries(ctx.visits.filter(v => Number.isFinite(v.muacPb)), 'visitDate', 'muacPb', 'mean');
+      const heightSeries = monthlySeries(ctx.visits.filter(v => Number.isFinite(v.height)), 'visitDate', 'height', 'mean');
+      const allLabels = unique([...weightSeries.labels, ...muacSeries.labels, ...heightSeries.labels]).sort();
+      const trendChart = renderLineChart([
+        {name:'Avg weight', values: allLabels.map(m => weightSeries.values[weightSeries.labels.indexOf(m)] ?? null)},
+        {name:'Avg MUAC/PB', values: allLabels.map(m => muacSeries.values[muacSeries.labels.indexOf(m)] ?? null)},
+        {name:'Avg height', values: allLabels.map(m => heightSeries.values[heightSeries.labels.indexOf(m)] ?? null)},
+      ], allLabels);
+
+      const edema = sortMapEntries(countBy(ctx.visits, d => cleanForDisplay(d.edemaLabel || d.edema))).map(([label,value]) => ({label, value}));
+      const hiv = sortMapEntries(countBy(ctx.visits, d => cleanForDisplay(d.hivTest))).map(([label,value]) => ({label, value}));
+      const ptDist = sortMapEntries(countBy(ctx.visits, d => cleanForDisplay(d.ptLabel || d.pt))).slice(0,10).map(([label,value]) => ({label, value}));
+      const comorb = sortMapEntries(countBy(ctx.visits, d => cleanForDisplay(d.comorbidities))).slice(0,10).map(([label,value]) => ({label, value}));
+
+      const summaryRows = [
+        ['Weight observations', formatInt(ctx.visits.filter(v => Number.isFinite(v.weight)).length)],
+        ['Height observations', formatInt(ctx.visits.filter(v => Number.isFinite(v.height)).length)],
+        ['MUAC/PB observations', formatInt(ctx.visits.filter(v => Number.isFinite(v.muacPb)).length)],
+        ['Avg weight', formatOne(mean(ctx.visits.map(v => v.weight)))],
+        ['Avg height', formatOne(mean(ctx.visits.map(v => v.height)))],
+        ['Avg MUAC/PB', formatOne(mean(ctx.visits.map(v => v.muacPb)))]
+      ];
+
+      el.clinical.innerHTML = `
+        <div class="section-layout">
+          <div class="viz-card">
+            <h3>Monthly anthropometric trends</h3>
+            ${trendChart}
+          </div>
+          <div class="subgrid-2">
+            <div class="viz-card">
+              <h3>Edema distribution</h3>
+              ${renderBarList(edema)}
+            </div>
+            <div class="viz-card">
+              <h3>HIV test status</h3>
+              ${renderBarList(hiv, {tone:'alt'})}
+            </div>
+            <div class="viz-card">
+              <h3>P/T distribution</h3>
+              ${renderBarList(ptDist)}
+            </div>
+            <div class="viz-card">
+              <h3>Clinical summary</h3>
+              ${renderTable(['Metric','Value'], summaryRows.map(r => [htmlEscape(r[0]), htmlEscape(r[1])]))}
+            </div>
+          </div>
+        </div>
+        <div class="viz-card" style="margin-top:14px">
+          <h3>Top comorbidity / impression values</h3>
+          ${renderBarList(comorb, {tone:'warn'})}
+        </div>
+      `;
+    }
+
+    function normalizeOutcomeLabel(value) {
+      const txt = cleanText(value);
+      if (!txt) return 'Missing';
+      return txt;
+    }
+
+    function isRecoveredOutcome(value) {
+      const token = normalizeToken(value);
+      return token.includes('guer') || token.includes('recov');
+    }
+
+    function renderOutcomes(ctx) {
+      const outcomes = sortMapEntries(countBy(ctx.exits, d => normalizeOutcomeLabel(d.outcome))).map(([label,value]) => ({label, value}));
+      const losByProgramMap = new Map();
+      for (const row of ctx.exits) {
+        const p = row.program || 'Missing';
+        if (!losByProgramMap.has(p)) losByProgramMap.set(p, []);
+        if (Number.isFinite(row.lengthOfStay)) losByProgramMap.get(p).push(row.lengthOfStay);
+      }
+      const losByProgram = [...losByProgramMap.entries()].map(([label,vals]) => ({label, value: mean(vals) ?? 0, display: formatOne(mean(vals))})).sort((a,b)=>b.value-a.value);
+      const gainByProgramMap = new Map();
+      for (const row of ctx.exits) {
+        const p = row.program || 'Missing';
+        if (!gainByProgramMap.has(p)) gainByProgramMap.set(p, []);
+        if (Number.isFinite(row.gainWeight)) gainByProgramMap.get(p).push(row.gainWeight);
+      }
+      const gainByProgram = [...gainByProgramMap.entries()].map(([label,vals]) => ({label, value: mean(vals) ?? 0, display: formatOne(mean(vals))})).sort((a,b)=>b.value-a.value);
+
+      const recovered = ctx.exits.filter(d => isRecoveredOutcome(d.outcome)).length;
+      const rate = safeDiv(recovered * 100, ctx.exits.length);
+      const summary = renderMetricGrid([
+        {label:'Exit rows', value: formatInt(ctx.exits.length), sub:'Filtered discharges'},
+        {label:'Recovered exits', value: formatInt(recovered), sub:'Outcome contains guér/recover-style label'},
+        {label:'Recovered share of exits', value: formatPct(rate ?? 0), sub:'Among filtered exit rows'},
+        {label:'Average length of stay', value: formatOne(mean(ctx.exits.map(d => d.lengthOfStay))), sub:'Based on rows with stay value'},
+        {label:'Average discharge weight', value: formatOne(mean(ctx.exits.map(d => d.dischargeWeight))), sub:'Rows with discharge weight'},
+        {label:'Average gain of weight', value: formatOne(mean(ctx.exits.map(d => d.gainWeight))), sub:'Rows with gain value'},
+      ]);
+
+      const tableRows = ctx.exits.slice(0,200).map(d => [
+        htmlEscape(d.program || 'Missing'),
+        htmlEscape(formatDate(d.exitDate)),
+        htmlEscape(d.outcome || 'Missing'),
+        htmlEscape(formatOne(d.lengthOfStay)),
+        htmlEscape(formatOne(d.gainWeight)),
+        htmlEscape(formatOne(d.numVisits))
+      ]);
+
+      el.outcomes.innerHTML = summary + `
+        <div class="subgrid-2" style="margin-top:14px">
+          <div class="viz-card">
+            <h3>Exit outcomes</h3>
+            ${renderBarList(outcomes)}
+            <div class="footer-note">If the uploaded extract mostly contains one outcome label, this reflects the raw data rather than a dashboard limitation.</div>
+          </div>
+          <div class="viz-card">
+            <h3>Average length of stay by program</h3>
+            ${renderBarList(losByProgram, {tone:'alt'})}
+          </div>
+          <div class="viz-card">
+            <h3>Average gain of weight by program</h3>
+            ${renderBarList(gainByProgram, {tone:'warn'})}
+          </div>
+          <div class="viz-card">
+            <h3>Exit detail sample</h3>
+            ${renderTable(['Program','Exit date','Outcome','LOS','Gain wt','Visits'], tableRows)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderPathways(ctx) {
+      const casePrograms = new Map();
+      for (const row of ctx.cases) {
+        if (!row.caseId) continue;
+        casePrograms.set(row.caseId, new Set(row.intakeProgram ? [row.intakeProgram] : []));
+      }
+      for (const row of [...ctx.visits, ...ctx.exits]) {
+        if (!row.caseId) continue;
+        if (!casePrograms.has(row.caseId)) casePrograms.set(row.caseId, new Set());
+        if (row.program) casePrograms.get(row.caseId).add(row.program);
+      }
+      const pathwayCounts = new Map();
+      for (const [caseId, programs] of casePrograms.entries()) {
+        const combo = [...programs].filter(Boolean).sort().join(' + ') || 'Missing';
+        pathwayCounts.set(combo, (pathwayCounts.get(combo) || 0) + 1);
+      }
+      const pathwayBars = sortMapEntries(pathwayCounts).map(([label,value]) => ({label, value}));
+
+      const admissionFollowupRows = ['PNS','PTA','USN'].map(program => {
+        const visits = ctx.visits.filter(v => v.program === program);
+        const admissions = visits.filter(v => normalizeToken(v.visitType).includes('admission')).length;
+        const followups = visits.filter(v => normalizeToken(v.visitType).includes('suivi')).length;
+        const distinctCases = unique(visits.map(v => v.caseId)).length;
+        return [program, formatInt(admissions), formatInt(followups), formatInt(distinctCases), formatOne(safeDiv(visits.length, distinctCases))];
+      });
+
+      const originFlags = sortMapEntries(countBy(ctx.visits, d => {
+        const token = normalizeToken(d.origin);
+        if (['rech','raa','ranr','ac','pta','usn','nouveau_cas','nc'].includes(token)) return cleanForDisplay(d.originLabel || d.origin);
+        return null;
+      })).map(([label,value]) => ({label, value}));
+
+      el.pathway.innerHTML = `
+        <div class="subgrid-2">
+          <div class="viz-card">
+            <h3>Program pathway combinations</h3>
+            ${renderBarList(pathwayBars)}
+          </div>
+          <div class="viz-card">
+            <h3>Readmission / origin-like codes</h3>
+            ${renderBarList(originFlags, {tone:'warn'})}
+            <div class="footer-note">These are proxy signals based on coded origin values, not a dedicated readmission flag.</div>
+          </div>
+          <div class="viz-card">
+            <h3>Admissions vs follow-up by program</h3>
+            ${renderTable(['Program','Admissions','Follow-ups','Distinct patients','Visits per patient'], admissionFollowupRows)}
+          </div>
+          <div class="viz-card">
+            <h3>Visits before exit summary</h3>
+            ${renderMetricGrid([
+              {label:'Exits with visit-count field', value: formatInt(ctx.exits.filter(d => Number.isFinite(d.numVisits)).length), sub:'Exit rows carrying number-of-visits field'},
+              {label:'Average visits before exit', value: formatOne(mean(ctx.exits.map(d => d.numVisits))), sub:'Among exit rows with visit counts'},
+              {label:'Cases in >1 program', value: formatInt([...casePrograms.values()].filter(set => set.size > 1).length), sub:'Cross-program presence in current scope'},
+              {label:'Distinct pathway combos', value: formatInt(pathwayBars.length), sub:'Observed combinations of PNS/PTA/USN'}
+            ])}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSitePerformance(ctx) {
+      const siteMap = new Map();
+      const ensure = site => {
+        const key = site || 'Missing';
+        if (!siteMap.has(key)) {
+          siteMap.set(key, {
+            site:key, enrollments:0, enrollmentCases:new Set(), visits:0, visitCases:new Set(),
+            exits:0, recovered:0, los:[], recQty:0, delQty:0
+          });
+        }
+        return siteMap.get(key);
+      };
+      for (const row of ctx.cases) {
+        const s = ensure(row.site);
+        s.enrollments += 1;
+        if (row.caseId) s.enrollmentCases.add(row.caseId);
+      }
+      for (const row of ctx.visits) {
+        const s = ensure(row.site);
+        s.visits += 1;
+        if (row.caseId) s.visitCases.add(row.caseId);
+        if (Number.isFinite(row.supplementRecommended)) s.recQty += row.supplementRecommended;
+        if (Number.isFinite(row.supplementDelivered)) s.delQty += row.supplementDelivered;
+      }
+      for (const row of ctx.exits) {
+        const s = ensure(row.site);
+        s.exits += 1;
+        if (isRecoveredOutcome(row.outcome)) s.recovered += 1;
+        if (Number.isFinite(row.lengthOfStay)) s.los.push(row.lengthOfStay);
+      }
+      const rows = [...siteMap.values()].map(s => {
+        const recoveryRate = safeDiv(s.recovered * 100, s.exits);
+        const fulfillmentRate = safeDiv(s.delQty * 100, s.recQty);
+        const visitsPerEnrolledCase = safeDiv(s.visits, s.enrollmentCases.size || s.visitCases.size || 0);
+        return [
+          htmlEscape(s.site),
+          formatInt(s.enrollmentCases.size || s.enrollments),
+          formatInt(s.visits),
+          formatInt(s.exits),
+          formatPct(recoveryRate ?? 0),
+          formatOne(mean(s.los)),
+          formatPct(fulfillmentRate ?? 0),
+          formatOne(visitsPerEnrolledCase)
+        ];
+      }).sort((a,b) => Number((b[1]+'').replace(/,/g,'')) - Number((a[1]+'').replace(/,/g,'')));
+
+      el.site.innerHTML = `
+        <div class="viz-card">
+          <h3>Site comparison table</h3>
+          ${renderTable(['Site','Enrolled cases','Visits','Exits','Recovered exit %','Avg LOS','Supply fulfillment %','Visits per enrolled case'], rows)}
+          <div class="footer-note">Recovered exit % uses only discharge rows with observed outcomes in the uploaded extract. Facilities with sparse exit data may show unstable percentages.</div>
+        </div>
+      `;
+    }
+
+    function renderSupply(ctx) {
+      const supplementBars = sortMapEntries(countBy(ctx.visits, d => cleanForDisplay(d.otherSupplement || d.supplementType))).map(([label,value]) => ({label, value})).slice(0,12);
+      const byProgram = ['PNS','PTA','USN'].map(program => {
+        const rows = ctx.visits.filter(v => v.program === program);
+        const rec = sum(rows.map(r => r.supplementRecommended));
+        const del = sum(rows.map(r => r.supplementDelivered));
+        const albYes = rows.filter(r => normalizeToken(r.albendazoleGiven) === 'oui').length;
+        const amoxYes = rows.filter(r => normalizeToken(r.amoxicillinGiven) === 'oui').length;
+        return [program, formatOne(rec), formatOne(del), formatOne(rec - del), formatPct((safeDiv(del * 100, rec)) ?? 0), formatInt(albYes), formatInt(amoxYes)];
+      });
+      const medSummary = renderMetricGrid([
+        {label:'Total supplement recommended', value: formatOne(sum(ctx.visits.map(v => v.supplementRecommended))), sub:'Across filtered visit rows'},
+        {label:'Total supplement delivered', value: formatOne(sum(ctx.visits.map(v => v.supplementDelivered))), sub:'Across filtered visit rows'},
+        {label:'Total delivery gap', value: formatOne(sum(ctx.visits.map(v => (Number.isFinite(v.supplementRecommended) ? v.supplementRecommended : 0) - (Number.isFinite(v.supplementDelivered) ? v.supplementDelivered : 0)))), sub:'Recommended minus delivered'},
+        {label:'Albendazole yes rows', value: formatInt(ctx.visits.filter(v => normalizeToken(v.albendazoleGiven) === 'oui').length), sub:'Visit rows marked oui'},
+        {label:'Amoxicillin yes rows', value: formatInt(ctx.visits.filter(v => normalizeToken(v.amoxicillinGiven) === 'oui').length), sub:'PTA visit rows marked oui'},
+        {label:'Vitamin A yes rows', value: formatInt(ctx.exits.filter(v => normalizeToken(v.vitaminAGiven) === 'oui').length), sub:'Exits marked oui on vitamin A field'}
+      ]);
+
+      el.supply.innerHTML = medSummary + `
+        <div class="subgrid-2" style="margin-top:14px">
+          <div class="viz-card">
+            <h3>Supplement types</h3>
+            ${renderBarList(supplementBars)}
+          </div>
+          <div class="viz-card">
+            <h3>Supply table by program</h3>
+            ${renderTable(['Program','Recommended qty','Delivered qty','Gap','Fulfillment %','Albendazole yes','Amoxicillin yes'], byProgram)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderQuality(ctx) {
+      const allRows = [
+        ...ctx.cases.map(r => ({type:'case', date:r.intakeDate, caseId:r.caseId, formId:r.formId, weight:null,height:null,muac:null,pt:null,edema:null,raw:r})),
+        ...ctx.visits.map(r => ({type:'visit', date:r.visitDate, caseId:r.caseId, formId:r.formId, weight:r.weight,height:r.height,muac:r.muacPb,pt:r.pt,edema:r.edema,raw:r})),
+        ...ctx.exits.map(r => ({type:'exit', date:r.exitDate, caseId:r.caseId, formId:r.formId, weight:r.dischargeWeight,height:r.dischargeHeight,muac:r.muacPb,pt:r.pt,edema:r.edema,raw:r}))
+      ];
+
+      const missingCaseId = allRows.filter(r => !r.caseId).length;
+      const formIds = allRows.map(r => r.formId).filter(Boolean);
+      const duplicateFormIds = formIds.length - new Set(formIds).size;
+      const badDates = [
+        ...ctx.cases.filter(r => r.birthDate && r.intakeDate && r.intakeDate < r.birthDate),
+        ...ctx.visits.filter(r => r.admissionDate && r.visitDate && r.visitDate < r.admissionDate),
+        ...ctx.exits.filter(r => r.admissionDate && r.exitDate && r.exitDate < r.admissionDate)
+      ].length;
+      const implausible = allRows.filter(r =>
+        (Number.isFinite(r.weight) && (r.weight <= 0 || r.weight > 80)) ||
+        (Number.isFinite(r.height) && (r.height <= 20 || r.height > 220)) ||
+        (Number.isFinite(r.muac) && (r.muac <= 0 || r.muac > 60))
+      ).length;
+
+      const missingnessChecks = [
+        ['Cases: site', ctx.cases.filter(r => !r.site).length, ctx.cases.length],
+        ['Cases: sex', ctx.cases.filter(r => !r.sex).length, ctx.cases.length],
+        ['Cases: intake date', ctx.cases.filter(r => !r.intakeDate).length, ctx.cases.length],
+        ['Visits: visit date', ctx.visits.filter(r => !r.visitDate).length, ctx.visits.length],
+        ['Visits: weight', ctx.visits.filter(r => !Number.isFinite(r.weight)).length, ctx.visits.length],
+        ['Visits: MUAC/PB', ctx.visits.filter(r => !Number.isFinite(r.muacPb)).length, ctx.visits.length],
+        ['Visits: origin', ctx.visits.filter(r => !r.origin).length, ctx.visits.length],
+        ['Exits: exit date', ctx.exits.filter(r => !r.exitDate).length, ctx.exits.length],
+        ['Exits: outcome', ctx.exits.filter(r => !r.outcome).length, ctx.exits.length],
+        ['Exits: LOS', ctx.exits.filter(r => !Number.isFinite(r.lengthOfStay)).length, ctx.exits.length],
+      ].map(([field, miss, total]) => [htmlEscape(field), formatInt(miss), formatPct((safeDiv(miss*100,total)) ?? 0)]);
+
+      const invalidOrigin = ctx.visits.filter(r => {
+        if (!r.origin) return false;
+        const label = getDictionaryLabel('Origine', r.origin);
+        return !label && !['nouveau_cas'].includes(normalizeToken(r.origin));
+      }).length;
+      const invalidPT = [...ctx.visits, ...ctx.exits].filter(r => {
+        if (!r.pt) return false;
+        return !getDictionaryLabel('P/T', r.pt);
+      }).length;
+      const invalidEdema = [...ctx.visits, ...ctx.exits].filter(r => {
+        if (!r.edema) return false;
+        return !getDictionaryLabel('Oedème', r.edema);
+      }).length;
+
+      const summary = renderMetricGrid([
+        {label:'Rows missing case ID', value: formatInt(missingCaseId), sub:'Across filtered cases, visits, exits'},
+        {label:'Duplicate form IDs', value: formatInt(duplicateFormIds), sub:'Within current filtered scope'},
+        {label:'Date inconsistencies', value: formatInt(badDates), sub:'Birth/intake, admission/visit, or admission/exit ordering'},
+        {label:'Implausible anthropometrics', value: formatInt(implausible), sub:'Simple range checks only'},
+        {label:'Unexpected origin codes', value: formatInt(invalidOrigin), sub:'Not found in dictionary / known exception list'},
+        {label:'Unexpected PT or edema codes', value: formatInt(invalidPT + invalidEdema), sub:'Not found in dictionary'},
+      ]);
+
+      el.quality.innerHTML = summary + `
+        <div class="subgrid-2" style="margin-top:14px">
+          <div class="viz-card">
+            <h3>Key missingness table</h3>
+            ${renderTable(['Field','Missing rows','Missing %'], missingnessChecks)}
+          </div>
+          <div class="viz-card">
+            <h3>Quality rules used</h3>
+            ${renderTable(['Rule','Interpretation'], [
+              ['Missing literal ---', 'Treated as missing / null in analytics'],
+              ['Weight <= 0 or > 80 kg', 'Flagged as implausible for this dashboard'],
+              ['Height <= 20 or > 220 cm', 'Flagged as implausible'],
+              ['MUAC/PB <= 0 or > 60', 'Flagged as implausible'],
+              ['Date sequence checks', 'Intake before birth, visit before admission, or exit before admission'],
+              ['Dictionary checks', 'Origine, P/T, and Oedème compared with Dictionnaire where available']
+            ].map(r => [htmlEscape(r[0]), htmlEscape(r[1])]))}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderStatus(ctx) {
+      const ignoredSchema = state.loadedFiles.filter(f => f.kind === 'schema').length;
+      const ignoredUnknown = state.loadedFiles.filter(f => f.kind === 'unknown').length;
+      const loadedRaw = state.loadedFiles.filter(f => f.kind === 'raw').length;
+      const maxDate = getMaxDataDate();
+      const parts = [
+        `${loadedRaw} raw workbook(s) loaded`,
+        `${ctx.cases.length} filtered enrollment row(s)`,
+        `${ctx.visits.length} filtered visit row(s)`,
+        `${ctx.exits.length} filtered exit row(s)`
+      ];
+      if (maxDate) parts.push(`latest uploaded event date ${formatDate(maxDate)}`);
+      let cssClass = 'status good';
+      let extra = '';
+      if (ignoredSchema || ignoredUnknown) {
+        cssClass = 'status warn';
+        extra = ` Ignored ${ignoredSchema} schema workbook(s) and ${ignoredUnknown} unknown workbook(s).`;
+      }
+      el.uploadStatus.className = cssClass;
+      el.uploadStatus.textContent = parts.join(' • ') + '.' + extra;
+    }
+
+    async function handleFiles(files) {
+      if (!files.length) return;
+      let rawCount = 0, schemaCount = 0, unknownCount = 0;
+      for (const file of files) {
+        try {
+          const workbook = await readWorkbook(file);
+          if (workbookLooksRaw(workbook)) {
+            ingestWorkbookRows(workbook, file.name);
+            state.loadedFiles.push({name:file.name, kind:'raw'});
+            rawCount += 1;
+          } else if (workbookLooksSchema(workbook)) {
+            state.loadedFiles.push({name:file.name, kind:'schema'});
+            schemaCount += 1;
+          } else {
+            state.loadedFiles.push({name:file.name, kind:'unknown'});
+            unknownCount += 1;
+          }
+        } catch (err) {
+          console.error(err);
+          state.loadedFiles.push({name:file.name, kind:'unknown'});
+          unknownCount += 1;
+        }
+      }
+      if (rawCount) normalizeData();
+      else renderAll();
+      const msg = `Processed ${files.length} file(s): ${rawCount} raw accepted, ${schemaCount} schema ignored, ${unknownCount} unsupported/unknown ignored.`;
+      el.uploadStatus.className = rawCount ? 'status good' : 'status warn';
+      el.uploadStatus.textContent = msg;
+    }
+
+    function clearAll() {
+      state.loadedFiles = [];
+      state.rawRows = {};
+      state.dictionary = {};
+      state.normalized = null;
+      state.filters = {
+        start:null, end:null, range:'all', program:'', site:'', commune:'', countMode:'rows'
+      };
+      el.fileInput.value = '';
+      el.programFilter.value = '';
+      el.siteFilter.value = '';
+      el.communeFilter.value = '';
+      el.countMode.value = 'rows';
+      updateDateInputs();
+      updateQuickButtonState();
+      renderEmptyAll();
+      el.uploadStatus.className = 'status';
+      el.uploadStatus.textContent = 'No files loaded yet.';
+    }
+
+    function showExampleHelp() {
+      const help = `
+        <div class="status">
+          Accepted workbook shape: sheets named Enregistrement, Visite PNS, Exeat PNS, Visite PTA, Exeat PTA, Visite USN, Exeat USN, and Dictionnaire. The dashboard merges matching raw files, ignores schema-only form-summary files, and derives aggregate analytics only.
+        </div>
+      `;
+      el.uploadStatus.className = 'status';
+      el.uploadStatus.innerHTML = help;
+    }
+
+    el.fileInput.addEventListener('change', async (e) => {
+      const files = [...(e.target.files || [])];
+      await handleFiles(files);
+    });
+    el.clearBtn.addEventListener('click', clearAll);
+    el.loadExampleBtn.addEventListener('click', showExampleHelp);
+    el.quickButtons.forEach(btn => btn.addEventListener('click', () => setQuickRange(btn.dataset.range)));
+    el.applyDatesBtn.addEventListener('click', applyCustomDates);
+    el.resetDatesBtn.addEventListener('click', resetDates);
+    el.programFilter.addEventListener('change', () => { state.filters.program = el.programFilter.value; renderAll(); });
+    el.siteFilter.addEventListener('change', () => { state.filters.site = el.siteFilter.value; renderAll(); });
+    el.communeFilter.addEventListener('change', () => { state.filters.commune = el.communeFilter.value; renderAll(); });
+    el.countMode.addEventListener('change', () => { state.filters.countMode = el.countMode.value; renderAll(); });
+
+    renderEmptyAll();
+  })();
+  </script>
+</body>
+</html>
